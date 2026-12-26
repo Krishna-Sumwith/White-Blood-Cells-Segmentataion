@@ -1,3 +1,5 @@
+import os
+
 import cv2
 import numpy as np
 
@@ -9,7 +11,7 @@ INPUT_HEIGHT = 432
 INPUT_WIDTH = 432
 
 TOPK = 300
-CONF_THRESHOLD = 0.50
+CONF_THRESHOLD = float(os.getenv("CONF_THRESHOLD", "0.50"))
 
 MEAN = np.array(
     [0.485, 0.456, 0.406],

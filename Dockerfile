@@ -1,4 +1,4 @@
-FROM python:3.11-slim
+FROM python:3.11-slim-bookworm
 
 WORKDIR /app
 
@@ -15,7 +15,7 @@ RUN pip install --no-cache-dir --upgrade pip && \
 COPY app ./app
 COPY deploy ./deploy
 
-COPY models ./models
+COPY models/ONNX_model.onnx ./models/ONNX_model.onnx
 
 EXPOSE 8000
 

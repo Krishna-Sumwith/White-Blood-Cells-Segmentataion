@@ -1,0 +1,9 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: rfdetr-config
+data:
+  ORT_PROVIDER: "CPUExecutionProvider"
+  ORT_INTRA_OP_NUM_THREADS: "2"
+  CONF_THRESHOLD: "0.50"
+  UVICORN_LOG_LEVEL: "info"

@@ -1,0 +1,65 @@
+name: RF-DETR CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  GIT_LFS_SKIP_SMUDGE: "1"
+  ORT_PROVIDER: CPUExecutionProvider
+  ORT_INTRA_OP_NUM_THREADS: "2"
+
+jobs:
+  lint-and-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+          cache: pip
+      - name: Install dependencies
+        run: python -m pip install -r requirements.txt httpx pytest ruff
+      - name: Lint
+        run: ruff check .
+      - name: Fetch ONNX weights
+        run: git lfs pull --include="models/ONNX_model.onnx" --exclude=""
+      - name: Test
+        run: pytest -v
+
+  k8s-e2e-deploy:
+    needs: lint-and-test
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+      - name: Fetch ONNX weights
+        run: git lfs pull --include="models/ONNX_model.onnx" --exclude=""
+      - name: Build CPU image
+        run: docker build --tag rfdetr-service:ci .
+      - name: Create kind cluster
+        uses: helm/kind-action@v1.15.2
+        with:
+          cluster_name: rfdetr-ci
+      - name: Load image
+        run: kind load docker-image rfdetr-service:ci --name rfdetr-ci
+      - name: Deploy and wait for rollout
+        run: |
+          kubectl apply -f k8s/
+          kubectl rollout status deployment/rfdetr-service --timeout=180s
+      - name: Run smoke gate
+        env:
+          MAX_P95_MS: ${{ vars.MAX_P95_MS }}
+        run: bash scripts/k8s_smoke_gate.sh
+      - name: Dump pod diagnostics
+        if: failure()
+        run: |
+          kubectl get pods -l app=rfdetr-service -o wide || true
+          kubectl describe pods -l app=rfdetr-service || true
+          kubectl logs -l app=rfdetr-service --all-containers=true --tail=200 || true
+          kubectl logs -l app=rfdetr-service --all-containers=true --previous --tail=200 || true
